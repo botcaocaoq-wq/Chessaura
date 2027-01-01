@@ -1,0 +1,12 @@
+{
+  "rules": {
+    "rooms": {
+      "$room": {
+        ".read": "auth != null",
+        ".write": "auth != null && (!data.exists() || data.child('p1').val() === auth.uid || data.child('p2').val() === auth.uid)",
+        "p1": { ".write": "auth != null && (!data.exists() || data.val() === auth.uid)" },
+        "p2": { ".write": "auth != null && (!data.exists() || data.val() === auth.uid)" }
+      }
+    }
+  }
+}

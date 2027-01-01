@@ -1,0 +1,20 @@
+{
+  "name": "game",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "build": "esbuild src/main.js src/go-worker.js --bundle --minify --format=esm --target=es2022 --outdir=docs/tmp --entry-names=[name] --external:./firebase-config.js --external:https://* && mv docs/tmp/main.js docs/app.js && mv docs/tmp/go-worker.js docs/ && rmdir docs/tmp"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "chess.js": "^1.4.0",
+    "esbuild": "^0.28.2",
+    "stockfish": "^19.0.2",
+    "three": "^0.188.0"
+  },
+  "type": "module"
+}

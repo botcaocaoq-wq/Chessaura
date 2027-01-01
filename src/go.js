@@ -1,0 +1,73 @@
+// Luật cờ vây 9x9 (tính điểm vùng, komi 7, cấm tự sát, cấm lặp thế cờ) + AI Monte Carlo
+export const N=9, KOMI=7;
+export const NB=[...Array(81)].map((_,i)=>{const r=i/9|0,c=i%9,a=[];if(r)a.push(i-9);if(r<8)a.push(i+9);if(c)a.push(i-1);if(c<8)a.push(i+1);return a});
+export function group(b,s){const col=b[s],g=[s],seen=new Set([s]),lib=new Set();for(let k=0;k<g.length;k++)for(const n of NB[g[k]]){if(!b[n])lib.add(n);else if(b[n]===col&&!seen.has(n)){seen.add(n);g.push(n)}}return{g,lib}}
+export const newGo=()=>({b:Array(81).fill(0),turn:1,passes:0,history:['0'.repeat(81)],caps:[0,0,0]});
+// move = -1 là bỏ lượt. Trả về {state, captured} hoặc null nếu sai luật
+export function play(s,m){
+  if(s.passes>=2)return null;
+  if(m===-1)return{state:{...s,turn:3-s.turn,passes:s.passes+1},captured:[]};
+  if(s.b[m])return null;
+  const b=s.b.slice(),captured=[];b[m]=s.turn;
+  for(const n of NB[m])if(b[n]===3-s.turn){const{g,lib}=group(b,n);if(!lib.size)for(const p of g){b[p]=0;captured.push(p)}}
+  if(!group(b,m).lib.size)return null;
+  const key=b.join('');if(s.history.includes(key))return null;
+  const caps=s.caps.slice();caps[s.turn]+=captured.length;
+  return{state:{b,turn:3-s.turn,passes:0,history:[...s.history,key],caps},captured};
+}
+export function score(b){const sc=[0,0,KOMI],seen=new Set();for(let i=0;i<81;i++){if(b[i]){sc[b[i]]++;continue}if(seen.has(i))continue;const q=[i],own=new Set();seen.add(i);for(let k=0;k<q.length;k++)for(const n of NB[q[k]]){if(b[n])own.add(b[n]);else if(!seen.has(n)){seen.add(n);q.push(n)}}if(own.size===1)sc[[...own][0]]+=q.length}return{black:sc[1],white:sc[2]}}
+
+// ---- AI: MCTS + RAVE ----
+function isEye(b,p,c){if(!NB[p].every(n=>b[n]===c))return false;const r=p/9|0,f=p%9;let bad=0,edge=0;for(const[dr,dc]of[[1,1],[1,-1],[-1,1],[-1,-1]]){const y=r+dr,x=f+dc;if(y<0||y>8||x<0||x>8)edge=1;else if(b[y*9+x]===3-c)bad++}return bad+edge<2}
+function fastPlay(b,m,c,ko){ // sửa trực tiếp b; trả về điểm ko mới, hoặc -2 nếu sai luật
+  if(b[m]||m===ko)return-2;b[m]=c;let cap=[];
+  for(const n of NB[m])if(b[n]===3-c){const{g,lib}=group(b,n);if(!lib.size){for(const p of g)b[p]=0;cap=cap.concat(g)}}
+  const me=group(b,m);if(!me.lib.size){b[m]=0;return-2}
+  return cap.length===1&&me.g.length===1&&me.lib.size===1?cap[0]:-1;
+}
+function tactical(b,last,c){ // bắt quân hoặc cứu nhóm đang bị đánh hơi quanh nước vừa đi
+  if(last<0)return-1;
+  for(const p of[last,...NB[last]])if(b[p]){const{lib}=group(b,p);if(lib.size===1){const l=[...lib][0];if(b[p]!==c)return l;const t=b.slice();if(fastPlay(t,l,c,-1)!==-2&&group(t,l).lib.size>1)return l}}
+  return-1;
+}
+function rollout(b,c,ko,last,amaf){
+  let passes=0;
+  for(let n=0;n<140&&passes<2;n++){
+    let m=-1,k=-2;const t=tactical(b,last,c);
+    if(t>=0&&Math.random()<.9){k=fastPlay(b,t,c,ko);if(k!==-2)m=t}
+    if(m<0){const e=[];for(let i=0;i<81;i++)if(!b[i])e.push(i);
+      while(e.length){const j=Math.random()*e.length|0,p=e[j];e[j]=e[e.length-1];e.pop();if(isEye(b,p,c))continue;
+        const save=b.slice();k=fastPlay(b,p,c,ko);if(k===-2)continue;
+        if(group(b,p).lib.size===1&&k<0&&Math.random()<.9){for(let i=0;i<81;i++)b[i]=save[i];continue}
+        m=p;break}}
+    if(m<0){passes++;ko=-1}else{passes=0;ko=k;if(amaf[m]===0)amaf[m]=c}
+    last=m;c=3-c;
+  }
+  const s=score(b);return s.black>s.white?1:2;
+}
+const node=()=>({n:0,w:0,rn:0,rw:0,kids:null});
+export function bestMove(state,ms=3000){
+  const legal=[];for(let i=0;i<81;i++)if(!isEye(state.b,i,state.turn)&&play({...state,passes:0},i))legal.push(i);
+  if(!legal.length)return-1;
+  if(state.passes===1){const s=score(state.b);if((state.turn===1)===(s.black>s.white))return-1}
+  const root=node(),end=Date.now()+ms;
+  while(Date.now()<end){
+    const b=state.b.slice(),amaf=new Uint8Array(81),path=[root],moves=[];let c=state.turn,ko=-1,last=-1,cur=root;
+    while(true){
+      if(!cur.kids){if(cur!==root&&cur.n<4)break;cur.kids=new Map();const list=cur===root?legal:[...Array(81).keys()].filter(i=>!b[i]&&!isEye(b,i,c));
+        const t=tactical(b,last,c);
+        for(const i of list){const k=node(),r=i/9|0,f=i%9,line=Math.min(r,f,8-r,8-f);k.rn=10;k.rw=line===0?3:line===1?4.5:6;if(i===t)k.rw=9;cur.kids.set(i,k)}}
+      let best=null,bm=-1,bv=-1e9;
+      for(const[m,k]of cur.kids){const beta=k.rn/(k.rn+k.n+k.rn*k.n/1000+1e-9),v=(1-beta)*(k.n?k.w/k.n:.5)+beta*(k.rw/k.rn)+.15*Math.sqrt(Math.log(cur.n+1)/(k.n+1));if(v>bv){bv=v;best=k;bm=m}}
+      if(!best)break;
+      const nk=fastPlay(b,bm,c,ko);if(nk===-2){cur.kids.delete(bm);continue}
+      ko=nk;last=bm;moves.push([bm,c]);path.push(best);cur=best;c=3-c;
+    }
+    const win=rollout(b,c,ko,last,amaf);
+    for(let d=0;d<path.length;d++){const p=path[d];p.n++;const mover=d?moves[d-1][1]:3-state.turn;if(win===mover)p.w++;
+      if(p.kids){const tp=d?3-moves[d-1][1]:state.turn;for(let j=d;j<moves.length;j++)if(moves[j][1]===tp){const k=p.kids.get(moves[j][0]);if(k){k.rn++;if(win===tp)k.rw++}}
+        for(let i=0;i<81;i++)if(amaf[i]===tp){const k=p.kids.get(i);if(k){k.rn++;if(win===tp)k.rw++}}}}
+  }
+  let bm=-1,bn=-1,bk;for(const[m,k]of root.kids)if(k.n>bn){bn=k.n;bm=m;bk=k}
+  return bk&&bk.w/bk.n<.03&&state.passes?-1:bm;
+}
