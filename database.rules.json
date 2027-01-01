@@ -1,12 +1,18 @@
 {
   "rules": {
-    "rooms": {
-      "$room": {
-        ".read": "auth != null",
-        ".write": "auth != null && (!data.exists() || data.child('p1').val() === auth.uid || data.child('p2').val() === auth.uid)",
-        "p1": { ".write": "auth != null && (!data.exists() || data.val() === auth.uid)" },
-        "p2": { ".write": "auth != null && (!data.exists() || data.val() === auth.uid)" }
-      }
-    }
+    "users": { "$uid": {
+      "public": { ".read": "auth != null", ".write": "auth != null && auth.uid === $uid" },
+      "private": { ".read": "auth != null && auth.uid === $uid", "age": { ".write": "auth != null && auth.uid === $uid && !data.exists()", ".validate": "newData.isNumber()" } }
+    } },
+    "status": { ".read": "auth != null", "$uid": { ".write": "auth != null && auth.uid === $uid" } },
+    "invites": { "$to": {
+      ".read": "auth != null && auth.uid === $to",
+      "$from": { ".read": "auth != null && (auth.uid === $from || auth.uid === $to)", ".write": "auth != null && (auth.uid === $from || auth.uid === $to)" }
+    } },
+    "games": { "$gid": {
+      ".read": "auth != null && (data.child('p1').val() === auth.uid || data.child('p2').val() === auth.uid)",
+      ".write": "auth != null && ((!data.exists() && (newData.child('p1').val() === auth.uid || newData.child('p2').val() === auth.uid)) || data.child('p1').val() === auth.uid || data.child('p2').val() === auth.uid)",
+      "chat": { "$m": { ".validate": "newData.child('by').val() === auth.uid && (newData.child('text').val().length <= 3 || root.child('users/' + auth.uid + '/private/age').val() >= 18)" } }
+    } }
   }
 }

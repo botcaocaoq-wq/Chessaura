@@ -1,2 +1,2 @@
 import{bestMove}from'./go.js';
-onmessage=e=>postMessage(bestMove(e.data,3500));
+onmessage=e=>postMessage(bestMove(e.data.state,e.data.ms));

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
-<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Aura Board: Cờ vua và Cờ vây 3D</title>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Chessaura: Cờ vua và Cờ vây</title>
 <style>
-*{box-sizing:border-box;font-family:system-ui,sans-serif}body{margin:0;background:radial-gradient(#3a2a1c,#120d0a);color:#f3e9da;height:100dvh;display:flex;flex-direction:column}
+*{box-sizing:border-box;font-family:system-ui,sans-serif}body{margin:0;background:radial-gradient(#3a2a1c,#120d0a);color:#f3e9da;height:100dvh;overflow:hidden}
 header{display:flex;flex-wrap:wrap;gap:8px;padding:10px;align-items:center}button,select,input{background:#2b2019;color:inherit;border:1px solid #7a5a3c;border-radius:8px;padding:7px 10px;font-size:14px}
 main{flex:1;display:flex;min-height:0}#view{flex:1;min-width:0;min-height:0;overflow:hidden}aside{width:260px;display:flex;flex-direction:column;gap:6px;padding:10px}
 #log{flex:1;overflow:auto;background:#0006;border-radius:8px;padding:8px;min-height:50px}#emojis{display:flex;flex-wrap:wrap;gap:4px}#form:not([hidden]){display:flex;gap:4px}#msg{flex:1;min-width:0}
@@ -9,13 +9,31 @@ main{flex:1;display:flex;min-height:0}#view{flex:1;min-width:0;min-height:0;over
 #banner.show{animation:b 2s}@keyframes b{0%{opacity:0;transform:scale(2.5)}12%,75%{opacity:1;transform:scale(1)}100%{opacity:0}}
 #gate{position:fixed;inset:0;background:#120d0af2;display:grid;place-content:center;text-align:center;z-index:9}
 @media(max-width:700px){main{flex-direction:column}aside{width:auto;height:32%}}
+[hidden]{display:none!important}#game{height:100%;display:flex;flex-direction:column}#auth,#lobby{height:100%;overflow:auto;padding:16px}
+.card{max-width:640px;margin:0 auto 12px;background:#0006;border:1px solid #7a5a3c;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row span{flex:1}.big{font-size:52px}.on{outline:3px solid #ffb300}
+.grid{display:flex;flex-wrap:wrap;gap:4px}.grid button{font-size:22px}
+#promo{position:fixed;inset:0;background:#000a;display:flex;gap:10px;align-items:center;justify-content:center;z-index:5}
+dialog{background:#1d1510;color:inherit;border:1px solid #7a5a3c;border-radius:12px;max-width:420px}
 </style></head><body>
-<header><select id="game"><option value="chess">Cờ vua</option><option value="go">Cờ vây 9×9</option></select>
-<select id="mode"><option value="ai">Đấu với AI</option><option value="local">2 người 1 máy</option><option value="online">Online</option></select>
-<select id="elo" title="Sức mạnh AI cờ vua"><option value="1320">AI 1320</option><option value="1600">AI 1600</option><option value="2000">AI 2000</option></select>
-<button id="new">Ván mới</button><button id="pass" hidden>Bỏ lượt</button><button id="fx">Hiệu ứng: BẬT</button><span id="status"></span></header>
-<main><div id="view"></div><aside><div id="log"></div><div id="emojis"></div><form id="form" hidden><input id="msg" maxlength="200" placeholder="Nhắn tin…"><button>Gửi</button></form><small id="ageNote"></small></aside></main>
+<section id="auth" hidden><form id="authForm" class="card"><h1>Chessaura</h1>
+<input id="name" placeholder="Tên người chơi" autocomplete="username" required>
+<div id="pwRow"><input id="pw" type="password" placeholder="Mật khẩu (từ 6 ký tự)" minlength="6" autocomplete="current-password" required></div>
+<div id="regOnly"><input id="age" type="number" min="5" max="120" placeholder="Tuổi"><p>Chọn avatar:</p><div id="avatars" class="grid"></div></div>
+<button id="authBtn"></button><button id="switch" type="button"></button><small id="authMsg"></small></form></section>
+<section id="lobby" hidden>
+<div class="card"><div id="me"></div><div class="row"><button id="openSettings">⚙️ Cài đặt</button><button id="logout">Đăng xuất</button></div></div>
+<div class="card"><h3>Chọn chế độ</h3><div class="row"><select id="kind"><option value="chess">Cờ vua</option><option value="go">Cờ vây</option></select>
+<select id="size" hidden><option value="9">9×9</option><option value="13">13×13</option><option value="19">19×19</option></select>
+<select id="level"><option value="1320">AI dễ</option><option value="1600">AI vừa</option><option value="2000">AI khó</option></select></div>
+<div class="row"><button id="vsAI">🤖 Đấu với AI</button><button id="vsLocal">👥 2 người 1 máy</button></div></div>
+<div class="card"><h3>Lời mời</h3><div id="invites"></div><h3>Người đang online</h3><div id="players"></div></div>
+<div class="card"><h3>Bậc xếp hạng</h3><small id="tiers"></small></div></section>
+<section id="game" hidden>
+<header><button id="back">← Sảnh</button><b id="title"></b><button id="pass">Bỏ lượt</button><button id="agree">✔ Đồng ý kết quả</button><button id="resume">Đánh tiếp</button><button id="draw">Cầu hòa</button><button id="resign">Đầu hàng</button><button id="fx">Hiệu ứng: BẬT</button><span id="status"></span></header>
+<main><div id="view"></div><aside><div id="log"></div><div id="emojis"></div><form id="form" hidden><input id="msg" maxlength="200" placeholder="Nhắn tin…"><button>Gửi</button></form><small id="ageNote"></small></aside></main></section>
+<dialog id="settings"><h3>Cài đặt</h3><p>Avatar</p><div id="setAvatars" class="grid"></div><div id="setAcc"><p>Mật khẩu mới (bỏ trống nếu không đổi)</p><input id="setPw" type="password" minlength="6" autocomplete="new-password"></div><p id="setMsg"></p><button id="save">Lưu</button> <button id="close">Đóng</button></dialog>
+<div id="promo" hidden><button value="q">♕ Hậu</button><button value="r">♖ Xe</button><button value="b">♗ Tượng</button><button value="n">♘ Mã</button></div>
 <div id="banner"></div>
-<div id="gate"><form id="ageForm"><h2>Bạn bao nhiêu tuổi?</h2><input id="age" type="number" min="5" max="120" required> <button>Vào chơi</button></form></div>
 <script type="module" src="app.js"></script>
 </body></html>

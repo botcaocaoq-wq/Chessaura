@@ -7,7 +7,7 @@
 
 ## Bật chơi online (Firebase)
 1. console.firebase.google.com > tạo dự án > thêm Web app > chép cấu hình vào `docs/firebase-config.js`.
-2. Authentication > Sign-in method > bật Anonymous.
+2. Authentication > Sign-in method > bật Email/Password.
 3. Realtime Database > Create database > tab Rules > dán nội dung `database.rules.json`.
 4. Kiểm tra `databaseURL` đã có trong cấu hình.
 
@@ -18,5 +18,6 @@
 Sửa trong `src/`, rồi `npm install && npm run build`.
 
 ## Lưu ý
+- Hạng do trình duyệt người chơi tự ghi, người rành code có thể gian lận. Không có khôi phục mật khẩu.
 - Tuổi do người chơi tự khai, không phải xác minh thật. Bộ lọc chat theo tuổi chạy ở phía trình duyệt.
 - AI cờ vua là Stockfish (GPLv3, xem `docs/STOCKFISH-LICENSE.txt`).
