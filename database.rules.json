@@ -4,6 +4,7 @@
       "public": { ".read": "auth != null", ".write": "auth != null && auth.uid === $uid" },
       "private": { ".read": "auth != null && auth.uid === $uid", "age": { ".write": "auth != null && auth.uid === $uid && !data.exists()", ".validate": "newData.isNumber()" } }
     } },
+    "ranks": { ".read": "auth != null", "$uid": { ".write": "auth != null && auth.uid === $uid", "avatar": { ".validate": "newData.isString() && newData.val().length < 60000" } } },
     "status": { ".read": "auth != null", "$uid": { ".write": "auth != null && auth.uid === $uid" } },
     "invites": { "$to": {
       ".read": "auth != null && auth.uid === $to",

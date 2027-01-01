@@ -21,3 +21,8 @@ Sửa trong `src/`, rồi `npm install && npm run build`.
 - Hạng do trình duyệt người chơi tự ghi, người rành code có thể gian lận. Không có khôi phục mật khẩu.
 - Tuổi do người chơi tự khai, không phải xác minh thật. Bộ lọc chat theo tuổi chạy ở phía trình duyệt.
 - AI cờ vua là Stockfish (GPLv3, xem `docs/STOCKFISH-LICENSE.txt`).
+
+## Ghi chú
+- Cờ vây tính điểm kiểu Nhật: đất + tù binh + komi 6.5. Hai bên bỏ lượt liên tiếp rồi đánh dấu quân chết.
+- Nhạc mặc định được tạo bằng code. Chỉ nạp file nhạc mà bạn có quyền dùng; file đó chỉ lưu trên máy bạn.
+- Phông chữ Grenze Gotisch (SIL Open Font License).

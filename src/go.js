@@ -1,6 +1,6 @@
 // Luật cờ vây kiểu Trung Quốc: tính điểm vùng, komi 7.5, cấm tự sát, cấm lặp thế cờ (superko), thống nhất quân chết
 export let N=9,A=81,NB;
-export const KOMI=7.5;
+export const KOMI=7.5; // dùng nội bộ cho AI
 export function setSize(n){N=n;A=n*n;NB=[...Array(A)].map((_,i)=>{const r=i/n|0,c=i%n,a=[];if(r)a.push(i-n);if(r<n-1)a.push(i+n);if(c)a.push(i-1);if(c<n-1)a.push(i+1);return a})}
 setSize(9);
 export function group(b,s){const col=b[s],g=[s],seen=new Set([s]),lib=new Set();for(let k=0;k<g.length;k++)for(const n of NB[g[k]]){if(!b[n])lib.add(n);else if(b[n]===col&&!seen.has(n)){seen.add(n);g.push(n)}}return{g,lib}}
@@ -18,6 +18,14 @@ export function play(s,m){
   return{state:{...s,b,turn:3-s.turn,passes:0,history:[...s.history,key],caps},captured};
 }
 export function score(board,dead=[]){const b=board.slice();for(const i of dead)b[i]=0;const sc=[0,0,KOMI],seen=new Set();for(let i=0;i<A;i++){if(b[i]){sc[b[i]]++;continue}if(seen.has(i))continue;const q=[i],own=new Set();seen.add(i);for(let k=0;k<q.length;k++)for(const n of NB[q[k]]){if(b[n])own.add(b[n]);else if(!seen.has(n)){seen.add(n);q.push(n)}}if(own.size===1)sc[[...own][0]]+=q.length}return{black:sc[1],white:sc[2]}}
+// tính điểm kiểu Nhật: đất (giao điểm trống bị vây) + tù binh + quân chết + komi 6.5
+export function japanese(state,dead=[]){
+  setSize(state.n);const b=state.b.slice(),cap=[0,state.caps[1],state.caps[2]];
+  for(const i of dead){cap[3-b[i]]++;b[i]=0}
+  const land=[0,0,0],seen=new Set();
+  for(let i=0;i<A;i++){if(b[i]||seen.has(i))continue;const q=[i],own=new Set();seen.add(i);for(let k=0;k<q.length;k++)for(const n of NB[q[k]]){if(b[n])own.add(b[n]);else if(!seen.has(n)){seen.add(n);q.push(n)}}if(own.size===1)land[[...own][0]]+=q.length}
+  return{bt:land[1],bc:cap[1],wt:land[2],wc:cap[2],black:land[1]+cap[1],white:land[2]+cap[2]+6.5};
+}
 // đoán quân chết bằng cách đánh thử nhiều ván (dùng khi đấu AI)
 export function deadGuess(state,times=160){
   setSize(state.n);const own=new Array(A).fill(0);

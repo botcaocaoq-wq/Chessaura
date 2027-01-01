@@ -11,6 +11,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@fontsource/grenze-gotisch": "^6.0.2",
     "chess.js": "^1.4.0",
     "esbuild": "^0.28.2",
     "stockfish": "^19.0.2",
