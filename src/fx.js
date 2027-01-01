@@ -1,6 +1,6 @@
 // Camera điện ảnh, hiệu ứng aura, vỡ quân và âm thanh (tự tổng hợp bằng WebAudio)
 import * as THREE from 'three';
-import{prefs,savePrefs,auraColor,drawScene}from'./theme.js';
+import{prefs,savePrefs,AURA_COLOR,drawScene}from'./theme.js';
 import{RoomEnvironment}from'three/examples/jsm/environments/RoomEnvironment.js';
 export const opt={fx:prefs.fx};
 export const stage={playing:false};
@@ -71,20 +71,8 @@ function swirl(color,size){
   const g=new THREE.Group(),layers=[1,.72].map((s,i)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(size*s,size*s),new THREE.MeshBasicMaterial({map:swirlTex,color,...add}));m.rotation.x=-Math.PI/2;m.position.y=.03+i*.01;m.userData=i?-3.4:2.2;g.add(m);return m});
   return{g,spin(dt,opacity){for(const m of layers){m.rotation.z+=m.userData*dt;m.material.opacity=opacity}}};
 }
-// aura nhẹ bám theo quân vừa đi (nước nào cũng có)
-let trailing;
-export function mark(mesh,size=1.5){
-  unmark();if(!opt.fx)return;
-  const s=swirl(auraColor(),size),me=trailing={s,alive:true};scene.add(s.g);
-  const step=()=>{if(!me.alive)return;s.g.position.set(mesh.position.x,0,mesh.position.z);tween(.05,(k,dt)=>k<1||s.spin(.05,.75)).then(step)};step();
-}
-export function unmark(){if(trailing){trailing.alive=false;scene.remove(trailing.s.g);trailing=null}}
-export function trail(mesh,dur){
-  if(!opt.fx)return;const color=auraColor();let acc=0;
-  tween(dur,(k,dt)=>{acc+=dt;if(acc<.022)return;acc=0;const s=glow(color,.5);s.position.copy(mesh.position);s.position.y+=.15;scene.add(s);tween(.45,q=>{s.material.opacity=.8*(1-q);s.scale.setScalar(.5*(1-q)+.05)}).then(()=>scene.remove(s))});
-}
 function vignette(color){const v=document.getElementById('vignette');v.style.setProperty('--c','#'+color.toString(16).padStart(6,'0'));v.classList.remove('show');void v.offsetWidth;v.classList.add('show')}
-export function aura(pos,color=auraColor(),label=''){
+export function aura(pos,color=AURA_COLOR,label=''){
   if(!opt.fx)return;
   shake=.5;music(label.startsWith('CHIẾU')?1:.45);banner(label);vignette(color);flash(pos,color,3);
   for(let i=0;i<3;i++)wait(i*.24+.01).then(()=>bolt(pos,color));
@@ -159,7 +147,7 @@ export function banner(text){if(!text)return;const el=document.getElementById('b
 
 // ---------- âm thanh: nhạc nền nhỏ, nước đi nhỏ, chiếu thì to ----------
 export const sound={on:true,volume:.5};
-export function setFx(on){opt.fx=on;savePrefs({fx:on});if(!on){unmark();cine=null}playUser()}
+export function setFx(on){opt.fx=on;savePrefs({fx:on});if(!on)cine=null;playUser()}
 try{Object.assign(sound,JSON.parse(localStorage.getItem('aura-sound')))}catch{}
 let ac,bgGain,step=0,nextAt=0,userBg,userAura,auraTimer;
 const audio=()=>{ac??=new AudioContext();ac.resume();return ac};
@@ -190,7 +178,7 @@ function tickBg(){
 }
 setInterval(tickBg,150);
 function playUser(){if(userBg){userBg.volume=sound.volume*.5;sound.on&&opt.fx&&stage.playing?userBg.play().catch(()=>{}):userBg.pause()}}
-export function setPlaying(v){stage.playing=v;if(!v){unmark();userAura?.pause()}playUser()}
+export function setPlaying(v){stage.playing=v;if(!v)userAura?.pause();playUser()}
 addEventListener('pointerdown',()=>{audio();playUser()});
 export function setSound(v){Object.assign(sound,v);try{localStorage.setItem('aura-sound',JSON.stringify(sound))}catch{}if(bgGain)bgGain.gain.value=sound.on?sound.volume:0;playUser();if(!sound.on)userAura?.pause()}
 function duck(sec){if(bgGain){const t=ac.currentTime;bgGain.gain.cancelScheduledValues(t);bgGain.gain.setValueAtTime(sound.volume*.15,t);bgGain.gain.setValueAtTime(sound.volume,t+sec)}

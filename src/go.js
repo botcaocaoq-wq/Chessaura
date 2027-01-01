@@ -62,6 +62,24 @@ function rollout(b,c,ko,last,amaf){
   }
   const s=score(b);return s.black>s.white?1:2;
 }
+// điểm ưu tiên cho một nước dựa trên hình thế (kiến thức cờ cơ bản)
+function prior(b,i,c,last,opening){
+  const r=i/N|0,f=i%N,line=Math.min(r,f,N-1-r,N-1-f);
+  let v=line===0?.25:line===1?.4:line===2?.6:line===3?.58:.5,capture=0,save=0,threat=0,touch=0;
+  for(const n of NB[i])if(b[n]){touch=1;const{g,lib}=group(b,n);
+    if(b[n]!==c){if(lib.size===1)capture+=g.length;else if(lib.size===2)threat+=g.length}
+    else if(lib.size===1)save+=g.length}
+  const t=b.slice();if(fastPlay(t,i,c,-1)===-2)return 0;
+  const me=group(t,i),self=me.lib.size===1&&!capture;
+  if(capture)v=.85+Math.min(.1,capture*.02);
+  else if(save&&me.lib.size>1)v=.82;
+  else if(threat&&me.lib.size>1)v=Math.max(v,.66);
+  if(self)v=me.g.length>1||save?.08:.2;
+  let near=touch;if(!near)for(let y=Math.max(0,r-2);y<=Math.min(N-1,r+2)&&!near;y++)for(let x=Math.max(0,f-2);x<=Math.min(N-1,f+2);x++)if(b[y*N+x]&&Math.abs(y-r)+Math.abs(x-f)<=3){near=1;break}
+  if(!near)v=opening&&(line===2||line===3)?.65:v*.6;
+  if(last>=0&&Math.abs((last/N|0)-r)+Math.abs(last%N-f)<=2)v=Math.min(.95,v+.08);
+  return v;
+}
 const node=()=>({n:0,w:0,rn:0,rw:0,kids:null});
 export function bestMove(state,ms=3000){
   setSize(state.n);
@@ -73,8 +91,8 @@ export function bestMove(state,ms=3000){
     const b=state.b.slice(),amaf=new Uint8Array(A),path=[root],moves=[];let c=state.turn,ko=-1,last=-1,cur=root;
     while(true){
       if(!cur.kids){if(cur!==root&&cur.n<4)break;cur.kids=new Map();const list=cur===root?legal:[...Array(A).keys()].filter(i=>!b[i]&&!isEye(b,i,c));
-        const t=tactical(b,last,c);
-        for(const i of list){const k=node(),r=i/N|0,f=i%N,line=Math.min(r,f,N-1-r,N-1-f);k.rn=10;k.rw=line===0?3:line===1?4.5:6;if(i===t)k.rw=9;cur.kids.set(i,k)}}
+        const opening=b.reduce((s,x)=>s+(x?1:0),0)<N*2;
+        for(const i of list){const k=node();k.rn=30;k.rw=30*prior(b,i,c,last,opening);cur.kids.set(i,k)}}
       let best=null,bm=-1,bv=-1e9;
       for(const[m,k]of cur.kids){const beta=k.rn/(k.rn+k.n+k.rn*k.n/1000+1e-9),v=(1-beta)*(k.n?k.w/k.n:.5)+beta*(k.rw/k.rn)+.15*Math.sqrt(Math.log(cur.n+1)/(k.n+1));if(v>bv){bv=v;best=k;bm=m}}
       if(!best)break;

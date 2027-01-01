@@ -1,16 +1,28 @@
 import{opt,sound,setSound,setFx,saveTrack,TRACKS}from'./fx.js';
-import{prefs,savePrefs,AURAS,BOARDS,SCENES,HATS,logoSVG}from'./theme.js';
+import{prefs,savePrefs,BOARDS,SCENES,logoSVG}from'./theme.js';
 import{startGame,stopGame,act,isOver}from'./match.js';
 import{tier,elo,badges,START,TIERS,tierIndex,frameSVG}from'./rank.js';
 import{firebaseConfig}from'./firebase-config.js';
 const $=id=>document.getElementById(id);
 const EMOJI=['👍','😂','😎','🔥','😭','😡','🤔','👏','💀','🤝','🏳️','GG'];
-const online=!!firebaseConfig.databaseURL;
+let online=false,config=firebaseConfig,pending=null;
+// tìm địa chỉ Realtime Database: dùng link đã dán, nếu không thì thử các link mặc định theo vùng
+async function findDatabase(){
+  if(/^https:\/\//.test(config.databaseURL))return config.databaseURL;
+  const id=config.projectId+'-default-rtdb';
+  for(const url of[`https://${id}.asia-southeast1.firebasedatabase.app`,`https://${id}.firebaseio.com`,`https://${id}.europe-west1.firebasedatabase.app`])
+    try{const r=await fetch(url+'/.json?shallow=true',{signal:AbortSignal.timeout(6000)});if(r.status!==404)return url}catch{}
+  return null;
+}
+const offline=()=>{try{return sessionStorage.getItem('aura-offline')==='1'}catch{return false}};
 let me=null,fb=null,room=null,offs=[],lobbyOffs=[],players={};
 
 function show(id){for(const s of['auth','lobby','game'])$(s).hidden=s!==id}
 const el=(tag,text,props={})=>Object.assign(document.createElement(tag),{textContent:text,...props});
-const store={get:()=>{try{return JSON.parse(localStorage.getItem('aura-me'))}catch{return null}},set:v=>{try{localStorage.setItem('aura-me',JSON.stringify(v))}catch{}}};
+const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}},write=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+const accounts=()=>read('aura-accounts')||{};
+const saveLocal=()=>{const all=accounts();all[me.name.toLowerCase()]=me;write('aura-accounts',all);write('aura-session',me.name.toLowerCase())};
+async function hash(name,pw){const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(name.toLowerCase()+':'+pw));return[...new Uint8Array(d)].map(b=>b.toString(16).padStart(2,'0')).join('')}
 const rating=(p,k)=>p?.[k]?.rating??START;
 
 // ---------- đăng nhập / đăng ký ----------
@@ -46,20 +58,26 @@ $('authForm').onsubmit=async e=>{
   e.preventDefault();$('authMsg').textContent='';
   const name=$('name').value.trim(),pw=$('pw').value,reg=!!$('auth').dataset.reg,age=+$('age').value;
   if(!/^[A-Za-z0-9_]{3,16}$/.test(name))return $('authMsg').textContent='Tên 3-16 ký tự: chữ không dấu, số, dấu _';
-  if(!online){me={name,age,avatar:pickAvatar};store.set(me);return lobby()}
+  if(!online){
+    try{const old=accounts()[name.toLowerCase()];
+      if(reg){if(old?.hash)return $('authMsg').textContent=ERR['auth/email-already-in-use'];me={name,age,avatar:pickAvatar||old?.avatar||'',hash:await hash(name,pw)}}
+      else{if(!old||old.hash!==await hash(name,pw))return $('authMsg').textContent=ERR['auth/invalid-credential'];me=old}
+      saveLocal();return lobby()}
+    catch{return $('authMsg').textContent='Trình duyệt không cho lưu tài khoản (đang ở chế độ ẩn danh?)'}
+  }
   const email=`${name.toLowerCase()}@chessaura.example.com`,{A,auth,D,db}=fb;
   try{
     if(reg){const{user}=await A.createUserWithEmailAndPassword(auth,email,pw);
-      await D.set(D.ref(db,`users/${user.uid}/private`),{age});
-      await D.set(D.ref(db,`users/${user.uid}/public`),{name,avatar:pickAvatar});}
-    else await A.signInWithEmailAndPassword(auth,email,pw);
+      pending={name,age,avatar:pickAvatar};}
+    else{await A.signInWithEmailAndPassword(auth,email,pw);pending={name,age:0,avatar:''}}
     await enter(auth.currentUser.uid);
-  }catch(x){$('authMsg').textContent=ERR[x.code]||x.message}
+  }catch(x){$('authMsg').textContent=/permission.denied/i.test(x.message)?'Chưa dán Rules trong Realtime Database (xem README)':ERR[x.code]||x.message}
 };
 async function enter(uid){
   const{D,db}=fb,get=async p=>(await D.get(D.ref(db,p))).val();
-  const pub=await get(`users/${uid}/public`),priv=await get(`users/${uid}/private`);
-  if(!pub||!priv)return; // đang đăng ký dở
+  let pub=await get(`users/${uid}/public`),priv=await get(`users/${uid}/private`);
+  if(!priv){const age=pending?.age||+prompt('Nhập tuổi để hoàn tất tài khoản:');if(!(age>=5&&age<=120))return;priv={age};await D.set(D.ref(db,`users/${uid}/private`),priv)}
+  if(!pub){if(!pending)return;pub={name:pending.name,avatar:pending.avatar};await D.set(D.ref(db,`users/${uid}/public`),pub)}
   me={uid,...pub,age:priv.age};lobby();
 }
 
@@ -67,7 +85,7 @@ async function enter(uid){
 function profile(){
   $('me').textContent='';
   $('me').append(framed(me,Math.max(rating(me,'chess'),rating(me,'go')),104),el('b',me.name),
-    el('div',online?`Cờ vua: ${tier(rating(me,'chess'))} (${rating(me,'chess')}) · Cờ vây: ${tier(rating(me,'go'))} (${rating(me,'go')})`:'Chế độ ngoại tuyến (chưa cấu hình Firebase)'),
+    el('div',online?`Cờ vua: ${tier(rating(me,'chess'))} (${rating(me,'chess')}) · Cờ vây: ${tier(rating(me,'go'))} (${rating(me,'go')})`:'Tài khoản lưu trên máy này (chưa nối server)'),
     el('div',badges(me).join('  ')));
 }
 const choice=()=>({kind:$('kind').value,size:+$('size').value,time:+$('time').value});
@@ -175,8 +193,8 @@ let tab='track';
 function renderShop(){
   for(const b of $('tabs').children)b.className=b.dataset.tab===tab?'on':'';
   const box=$('items');box.textContent='';
-  const items={track:Object.entries(TRACKS).map(([k,t])=>[k,t.name,t.color,t.tag]),aura:Object.entries(AURAS).map(([k,[n,c]])=>[k,n,'#'+c.toString(16).padStart(6,'0'),'AURA']),
-    board:Object.entries(BOARDS).map(([k,[n,,d]])=>[k,n,'#'+d.toString(16).padStart(6,'0'),'BÀN']),scene:Object.entries(SCENES).map(([k,n])=>[k,n,{eclipse:'#ff2d55',rings:'#4be870',grid:'#35c8ff',black:'#555'}[k],'NỀN']),hat:Object.entries(HATS).map(([k,n])=>[k,n,'#c9a227','MŨ MÃ'])}[tab];
+  const items={track:Object.entries(TRACKS).map(([k,t])=>[k,t.name,t.color,t.tag]),
+    board:Object.entries(BOARDS).map(([k,[n,,d]])=>[k,n,'#'+d.toString(16).padStart(6,'0'),'BÀN']),scene:Object.entries(SCENES).map(([k,n])=>[k,n,{eclipse:'#ff2d55',rings:'#4be870',grid:'#35c8ff',black:'#555'}[k],'NỀN'])}[tab];
   for(const[k,name,color,tag]of items){const b=el('button','',{type:'button',className:'item'+(prefs[tab]===k?' on':'')});b.style.setProperty('--c',color);
     b.append(el('span','',{className:tab==='track'?'vinyl':'orb'}),el('b',name),el('small',tag));b.onclick=()=>{savePrefs({[tab]:k});renderShop()};box.append(b)}
   $('ownMusic').hidden=tab!=='track';
@@ -189,7 +207,7 @@ $('save').onclick=async()=>{
   try{
     me.avatar=newAvatar;
     if(online){await fb.D.update(fb.D.ref(fb.db,`users/${me.uid}/public`),{avatar:newAvatar||''});publish('lobby');publishRank();if($('setPw').value)await fb.A.updatePassword(fb.auth.currentUser,$('setPw').value)}
-    else store.set(me);
+    else saveLocal();
     profile();$('settings').close();
   }catch(x){$('setMsg').textContent=x.code==='auth/requires-recent-login'?'Đăng xuất rồi đăng nhập lại để đổi mật khẩu':ERR[x.code]||x.message}
 };
@@ -204,20 +222,28 @@ $('auraFile').onchange=()=>saveTrack('aura',$('auraFile').files[0]);
 $('defaultMusic').onclick=()=>{saveTrack('bg',null);saveTrack('aura',null);$('bgFile').value=$('auraFile').value=''};
 soundLabel();
 $('close').onclick=()=>$('settings').close();
-$('logout').onclick=async()=>{cancelInvite();lobbyOffs.forEach(f=>f());lobbyOffs=[];if(online){await fb.D.remove(fb.D.ref(fb.db,'status/'+me.uid));await fb.A.signOut(fb.auth)}else store.set(null);location.reload()};
+$('logout').onclick=async()=>{cancelInvite();lobbyOffs.forEach(f=>f());lobbyOffs=[];if(online){await fb.D.remove(fb.D.ref(fb.db,'status/'+me.uid));await fb.A.signOut(fb.auth)}else localStorage.removeItem('aura-session');location.reload()};
 TIERS.forEach(t=>{const d=el('div','',{className:'tier'});d.append(framed({name:t[2]},t[0],72),el('small',`${t[2]} · từ ${t[0]}`));$('tiers').append(d)});
 
 // ---------- khởi động ----------
 avatarInput($('regFile'),$('regPreview'),a=>pickAvatar=a);
+const url=config.apiKey&&!offline()?await findDatabase():null;
+online=!!url;config={...config,databaseURL:url};
 if(online){
   setRegister(false);show('auth');
   try{
     const V='https://www.gstatic.com/firebasejs/10.12.2/';
     const[{initializeApp},A,D]=await Promise.all(['app','auth','database'].map(n=>import(V+`firebase-${n}.js`)));
-    const app=initializeApp(firebaseConfig),auth=A.getAuth(app);fb={A,auth,D,db:D.getDatabase(app)};
+    const app=initializeApp(config),auth=A.getAuth(app);fb={A,auth,D,db:D.getDatabase(app)};
     await auth.authStateReady();if(auth.currentUser)await enter(auth.currentUser.uid);
   }catch(x){$('authMsg').textContent='Không kết nối được máy chủ: '+x.message}
+  $('goOffline').hidden=false;
 }else{
-  setRegister(true);$('pwRow').hidden=true;$('pw').required=false;$('switch').hidden=true;$('authBtn').textContent='Vào chơi';
-  me=store.get();me?lobby():show('auth');
+  // chuyển hồ sơ bản cũ (chưa có mật khẩu) sang danh sách tài khoản
+  const legacy=read('aura-me');if(legacy?.name){me=legacy;saveLocal();localStorage.removeItem('aura-me')}
+  const all=accounts();me=all[read('aura-session')];
+  setRegister(!Object.keys(all).length);
+  me?lobby():show('auth');
 }
+$('goOffline').onclick=()=>{sessionStorage.setItem('aura-offline','1');location.reload()};
+if(config.apiKey&&!online&&!offline())$('authMsg').textContent=$('serverNote').textContent='Chưa thấy Realtime Database: hãy tạo database và dán link vào firebase-config.js';

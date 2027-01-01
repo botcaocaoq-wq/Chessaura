@@ -1,13 +1,10 @@
 // Tuỳ chọn giao diện, nền động tự vẽ và logo
-export const AURAS={cherry:['Anh Đào',0xff2d55],frost:['Băng Giá',0x35c8ff],toxic:['Lục Độc',0x7dff3a],gold:['Hoàng Kim',0xffc233],void:['Hư Không',0xa050ff]};
+export const AURA_COLOR=0xff2d55; // aura đỏ mặc định
 export const BOARDS={green:['Xanh lá',0xebecd0,0x739552],crimson:['Đỏ tối',0xd9a9a4,0x4a1c2c],jade:['Ngọc',0xbfe0b8,0x1f4436]};
 export const SCENES={eclipse:'Nhật thực đỏ',rings:'Vòng xanh',grid:'Lưới lam',black:'Đen trơn'};
-export const HATS={none:'Không đội',cowboy:'🤠 Cao bồi',crown:'👑 Vương miện',santa:'🎅 Noel'};
-export const prefs={aura:'cherry',board:'green',scene:'eclipse',hat:'none',track:'moon',fx:true};
+export const prefs={board:'green',scene:'eclipse',track:'moon',fx:true};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('aura-prefs')))}catch{}
 export const savePrefs=v=>{Object.assign(prefs,v);try{localStorage.setItem('aura-prefs',JSON.stringify(prefs))}catch{}};
-export const auraColor=()=>AURAS[prefs.aura]?.[1]??0xff2d55;
-
 // ---------- nền động (chỉ hiện trong trận khi bật hiệu ứng) ----------
 const cv=document.getElementById('bg'),g=cv.getContext('2d');
 const rnd=(a,b)=>a+Math.random()*(b-a);

@@ -1,7 +1,7 @@
 import{Chess}from'chess.js';
-import{THREE,opt,scene,camera,renderer,setView,resize,tween,aura,shatter,banner,click,music,zoom,ripple,shadowTex,wait,snap,crackPieces,jitterGrid,jitterDisc,mark,unmark,trail,blackHole,setPlaying}from'./fx.js';
+import{THREE,opt,scene,camera,renderer,setView,resize,tween,aura,shatter,banner,click,music,zoom,ripple,shadowTex,wait,snap,crackPieces,jitterGrid,jitterDisc,blackHole,setPlaying}from'./fx.js';
 import*as Go from'./go.js';
-import{prefs,auraColor,BOARDS}from'./theme.js';
+import{prefs,AURA_COLOR,BOARDS}from'./theme.js';
 const $=id=>document.getElementById(id), V=(x,y,z)=>new THREE.Vector3(x,y,z);
 const board=new THREE.Group(),pieces=new THREE.Group(),marks=new THREE.Group();scene.add(board,pieces,marks);
 const mat=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.35,metalness:.2,...o});
@@ -29,7 +29,6 @@ function chessPiece(t,white){
   stand.rotation.x=-Math.PI/2;stand.position.set(0,.12,a.h/2);
   g.rotation.y=flip?Math.PI:0;
   g.userData.dark=!white;
-  if(t==='n'){const h=hat();if(h){h.position.set(.06,a.h-.06,.13);stand.add(h)}}
   // mảnh vỡ cắt từ chính hình quân cờ nên vẫn mang hình và màu của nó
   g.userData.shards=()=>{
     const tris=jitterGrid(a.w,a.h,5,7).filter(t=>{const c=[0,1].map(i=>(t[0][i]+t[1][i]+t[2][i])/3);return[c,...t.map(p=>[(p[0]+c[0])/2,(p[1]+c[1])/2])].filter(p=>a.solid(...p)).length>=2});
@@ -46,12 +45,6 @@ const line=(w,d,x,z)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,.004,d),in
 function coord(text,color,x,z){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');g.fillStyle=color;g.font='bold 46px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(text,32,34);
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;const m=new THREE.Mesh(new THREE.PlaneGeometry(.26,.26),new THREE.MeshBasicMaterial({map:t,transparent:true,toneMapped:false,depthWrite:false}));m.rotation.set(-Math.PI/2,0,flip?Math.PI:0);m.position.set(x,.004,z);board.add(m)}
 function highlight(list){if(lastMarks)board.remove(lastMarks);lastMarks=new THREE.Group();board.add(lastMarks);for(const i of list){const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({color:0xf6f669,transparent:true,opacity:.45,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.copy(cell(i));m.position.y=.002;lastMarks.add(m)}}
-// mũ cho quân mã (trang trí)
-function hat(){if(prefs.hat==='none')return null;const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d'),poly=(col,p)=>{g.fillStyle=col;g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill();g.strokeStyle='#2a1c10';g.lineWidth=5;g.stroke()},oval=(col,x,y,rx,ry)=>{g.fillStyle=col;g.beginPath();g.ellipse(x,y,rx,ry,0,0,7);g.fill();g.strokeStyle='#2a1c10';g.lineWidth=5;g.stroke()};
-  if(prefs.hat==='cowboy'){oval('#9a5b2c',64,90,58,18);poly('#b06c36',[[34,88],[40,40],[64,50],[88,40],[94,88]]);poly('#c62f3c',[[36,76],[92,76],[93,88],[35,88]])}
-  else if(prefs.hat==='crown'){poly('#ffc933',[[22,100],[14,40],[44,66],[64,24],[84,66],[114,40],[106,100]]);oval('#e8384f',64,84,9,9)}
-  else{poly('#d8303f',[[28,94],[60,28],[104,52],[92,58],[100,94]]);oval('#fff',64,96,46,13);oval('#fff',104,54,13,13)}
-  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;const m=new THREE.Mesh(new THREE.PlaneGeometry(.46,.46),new THREE.MeshBasicMaterial({map:t,alphaTest:.5,toneMapped:false}));return m}
 function buildBoard(){
   board.clear();
   if(cfg.kind==='chess'){const[,light,dark]=BOARDS[prefs.board]||BOARDS.green;box(8.3,.3,8.3,0x14100d,0,-.2,0);
@@ -85,7 +78,7 @@ function buttons(){
   $('resign').hidden=over;$('back').hidden=!over; // chỉ về sảnh khi ván đã xong hoặc đã đầu hàng$('draw').hidden=over||cfg.mode==='ai'||!!scoring;
 }
 export function startGame(c){
-  cfg={side:1,size:9,time:600,...c};clock=[0,cfg.time,cfg.time];ticking=performance.now();lastMarks=null;unmark();setPlaying(true);gameId++;over=false;busy=false;sel=null;scoring=null;drawBy=0;pieces.clear();marks.clear();meshes={};
+  cfg={side:1,size:9,time:600,...c};clock=[0,cfg.time,cfg.time];ticking=performance.now();lastMarks=null;setPlaying(true);gameId++;over=false;busy=false;sel=null;scoring=null;drawBy=0;pieces.clear();marks.clear();meshes={};
   flip=cfg.mode==='online'&&cfg.side===2&&cfg.kind==='chess';
   chess=new Chess();go=Go.newGo(cfg.size);buildBoard();
   if(cfg.kind==='chess')chess.board().flat().forEach((p,i)=>p&&put(i,chessPiece(p.type,p.color==='w')));
@@ -102,7 +95,7 @@ function finish(win,reason){ // win: 0 hòa, 1 hoặc 2
 // ---------- nước đi ----------
 const smooth=k=>k<.5?4*k**3:1-(-2*k+2)**3/2;
 const slide=async(m,to)=>{const from=m.position.clone(),far=from.distanceTo(to),lift=opt.fx?.5+far*.22:.25,dur=opt.fx?.42+far*.03:.18;
-  unmark();trail(m,dur);await tween(dur,k=>{m.position.lerpVectors(from,to,smooth(k));m.position.y+=Math.sin(k*Math.PI)*lift;m.scale.setScalar(1+Math.sin(k*Math.PI)*(opt.fx?.22:0))});
+  await tween(dur,k=>{m.position.lerpVectors(from,to,smooth(k));m.position.y+=Math.sin(k*Math.PI)*lift;m.scale.setScalar(1+Math.sin(k*Math.PI)*(opt.fx?.22:0))});
   m.scale.setScalar(1);ripple(to,0xffe9b0,1.5,.45,.7)};
 async function chessMove(mv){
   let r;try{r=chess.move(mv)}catch{return}
@@ -114,8 +107,9 @@ async function chessMove(mv){
   click();meshes[b]=m;highlight([a,b]);if(victim){shatter(victim);if(opt.fx)await wait(.45);if(id!==gameId)return}
   if(r.isKingsideCastle()||r.isQueensideCastle()){const row=a-a%8,rf=row+(r.isKingsideCastle()?7:0),rt=b+(r.isKingsideCastle()?-1:1);const rk=meshes[rf];delete meshes[rf];meshes[rt]=rk;slide(rk,cell(rt))}
   if(r.promotion){pieces.remove(m);put(b,chessPiece(r.promotion,r.color==='w'))}
-  const big=chess.isCheckmate()?'CHIẾU HẾT':r.promotion?'PHONG CẤP':chess.isCheck()?'CHIẾU!':'nbrq'.includes(r.captured||'-')?'ĂN QUÂN LỚN':'';
-  mark(meshes[b]);if(big)aura(cell(b),chess.isCheck()?0xff2a2a:auraColor(),big);
+  // aura chỉ bật khi ăn được quân quan trọng (mã, tượng, xe, hậu)
+  if('nbrq'.includes(r.captured||'-'))aura(cell(b),AURA_COLOR,chess.isCheck()?'CHIẾU!':'ĂN QUÂN LỚN');
+  else if(chess.isCheck()){banner('CHIẾU!');music()}
   busy=false;
   if(chess.isCheckmate()){const win=3-turn();finish(win,'chiếu hết');chessCutscene(win)}
   else if(chess.isGameOver())finish(0,chess.isStalemate()?'hết nước đi (pat)':chess.isInsufficientMaterial()?'không đủ quân chiếu hết':chess.isThreefoldRepetition()?'lặp thế cờ 3 lần':'luật 50 nước');
@@ -134,14 +128,14 @@ async function goMove(p){
   if(p>=0){const s=stone(me);put(p,s);const y=cell(p).y;
     if(r.captured.length){zoom(cell(p),2.2,3.4+step());if(opt.fx)await wait(.4)}
     await tween(opt.fx?.32:.15,k=>{s.position.y=y+(1-k*k)*(opt.fx?1.8:.2)});if(id!==gameId)return;click();
-    mark(s,step()*2.6);if(opt.fx){ripple(cell(p),auraColor(),step()*3.4,.55);ripple(cell(p),0xffffff,step()*2,.35);
+    if(opt.fx){ripple(cell(p),0xffffff,step()*2,.35);
       const near=Go.NB[p].filter(n=>go.b[n]&&go.b[n]!==me&&Go.group(go.b,n).lib.size===1);if(near.length){for(const n of near)ripple(cell(n),0xff3040,step()*2.6,.9);banner('ATARI!');music(.35)}tween(.28,k=>{const q=Math.sin(k*Math.PI)*(1-k);s.scale.set(1+q*.35,1-q*.6,1+q*.35)})}}
   else banner(`${colorName(me)} bỏ lượt`);
   if(r.captured.length){
     if(opt.fx)await wait(.2);
     for(const c of r.captured){shatter(meshes[c]);delete meshes[c];if(opt.fx)await wait(Math.min(.12,.6/r.captured.length))}
     if(id!==gameId)return;
-    if(r.captured.length>3)aura(cell(p),auraColor(),`ĂN ${r.captured.length} QUÂN`);
+    if(r.captured.length>3)aura(cell(p),AURA_COLOR,`ĂN ${r.captured.length} QUÂN`);
     else banner(`ĂN ${r.captured.length}`);
     if(opt.fx)await wait(.5);
   }
@@ -154,11 +148,11 @@ async function goEnd(){
   const dead=[...scoring.dead],s=Go.japanese(go,dead),win=s.black>s.white?1:2,id=gameId;
   finish(win,`Đen ${s.black} (đất ${s.bt} + tù binh ${s.bc}) - Trắng ${s.white} (đất ${s.wt} + tù binh ${s.wc} + komi 6.5)`);
   if(!opt.fx){for(const i of dead)meshes[i]&&pieces.remove(meshes[i]);return}
-  unmark();setView(false);banner(`${colorName(win).toUpperCase()} THẮNG`);music();
+  setView(false);banner(`${colorName(win).toUpperCase()} THẮNG`);music();
   const lose=Object.keys(meshes).map(Number).filter(i=>go.b[i]&&(go.b[i]!==win||dead.includes(i)));
   await wait(.9);if(id!==gameId)return;
   for(const i of lose){ripple(cell(i),0xff2a2a,step()*2.4,.6)}await wait(.5);if(id!==gameId)return;
-  aura(cell((cfg.size*cfg.size-1)/2),auraColor(),`${colorName(win).toUpperCase()} THẮNG`);
+  aura(cell((cfg.size*cfg.size-1)/2),AURA_COLOR,`${colorName(win).toUpperCase()} THẮNG`);
   lose.forEach((i,n)=>{if(n<60)shatter(meshes[i]);else pieces.remove(meshes[i]);delete meshes[i]});
   await wait(3);if(id===gameId)setView(true);
 }
@@ -251,11 +245,11 @@ let sf,goWorker;
 function aiTurn(){
   const id=gameId;status();
   if(cfg.kind==='chess'){
-    if(!sf){sf=new Worker('stockfish.js');sf.postMessage('uci');sf.postMessage('setoption name UCI_LimitStrength value true')}
+    if(!sf){sf=new Worker('stockfish.js');sf.postMessage('uci')}
     sf.onmessage=e=>{const m=/^bestmove (\w\w)(\w\w)(\w)?/.exec(e.data);if(m&&id===gameId)act({t:'move',mv:{from:m[1],to:m[2],promotion:m[3]}},turn())};
     sf.onerror=()=>status('Không tải được AI cờ vua, hãy tải lại trang');
-    sf.postMessage(`setoption name UCI_Elo value ${cfg.level}`);sf.postMessage('position fen '+chess.fen());sf.postMessage('go movetime 800');
-  }else{goWorker?.terminate();goWorker=new Worker('go-worker.js');goWorker.onmessage=e=>{if(id===gameId)act({t:'move',mv:e.data},turn())};goWorker.postMessage({state:go,ms:cfg.level>1600?8000:cfg.level>1400?5000:3000})}
+    const full=cfg.level>3000;sf.postMessage(`setoption name UCI_LimitStrength value ${!full}`);if(!full)sf.postMessage(`setoption name UCI_Elo value ${cfg.level}`);sf.postMessage('position fen '+chess.fen());sf.postMessage(`go movetime ${full?2500:cfg.level>2000?1500:900}`);
+  }else{goWorker?.terminate();goWorker=new Worker('go-worker.js');goWorker.onmessage=e=>{if(id===gameId)act({t:'move',mv:e.data},turn())};goWorker.postMessage({state:go,ms:cfg.level>3000?10000:cfg.level>2000?7000:cfg.level>1500?4500:2000})}
 }
 $('view').append(renderer.domElement);
 new ResizeObserver(()=>$('view').clientWidth&&resize($('view'))).observe($('view'));
