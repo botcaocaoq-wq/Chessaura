@@ -1,12 +1,12 @@
-const pid = "co-vua-online-16438";
+const pid = "chessaura-5ae03";
 
 export const firebaseConfig = {
-  apiKey: "AIzaSyD7umxQJOLemf4nT4gK7ESR4a-uCNltrRk",
+  apiKey: "AIzaSyBW-OXXUNq05Pggf22FKWLVbhZRmyrY2sw",
   authDomain: pid + ".firebaseapp.com",
   databaseURL: "https://" + pid + "-default-rtdb.asia-southeast1.firebasedatabase.app",
   projectId: pid,
   storageBucket: pid + ".firebasestorage.app",
-  messagingSenderId: "993057452498",
-  appId: "1:993057452498:web:8ef8dc6b635382c1b2980b",
-  measurementId: "G-C1MCE54M55"
+  messagingSenderId: "631429804726",
+  appId: "1:631429804726:web:8ed15bba1249cc86276c17",
+  measurementId: "G-Z1TPL50BZG"
 };
