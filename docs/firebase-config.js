@@ -1,4 +1,3 @@
-// Dán cấu hình web của dự án Firebase vào đây (xem README.md)
 const pid = "co-vua-online-16438";
 
 export const firebaseConfig = {
